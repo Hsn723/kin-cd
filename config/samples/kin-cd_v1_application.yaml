@@ -1,0 +1,16 @@
+apiVersion: kin-cd.atelierhsn.com/v1
+kind: Application
+metadata:
+  name: application-sample
+spec:
+  source:
+    domain: example.cybozu.com
+    app_id: 1
+    record_pull_secret_ref:
+      name: kintone-token
+  target:
+    target_resource:
+      group: example.com
+      version: v1
+      kind: Foo
+    target_resource_definition: github.com/example/foo@v1.0.0//api/v1

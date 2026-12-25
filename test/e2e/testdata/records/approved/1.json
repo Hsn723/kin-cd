@@ -1,0 +1,6 @@
+{
+  "records": [
+    {"$id": {"type": "__ID__", "value": "1"}, "name": {"type": "SINGLE_LINE_TEXT", "value": "foo"}, "count": {"type": "NUMBER", "value": "3"}, "Status": {"type": "STATUS", "value": "Approved"}},
+    {"$id": {"type": "__ID__", "value": "2"}, "name": {"type": "SINGLE_LINE_TEXT", "value": "bar"}, "count": {"type": "NUMBER", "value": "5"}, "Status": {"type": "STATUS", "value": "Approved"}}
+  ]
+}

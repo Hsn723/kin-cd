@@ -54,11 +54,17 @@ help: ## Display this help.
 
 .PHONY: manifests
 manifests: init-aqua ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
-	controller-gen rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
+	controller-gen rbac:roleName=controller-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
 
 .PHONY: generate
 generate: init-aqua ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
 	controller-gen object:headerFile="hack/boilerplate.go.txt",year=$(YEAR) paths="./..."
+	go generate -mod=readonly ./...
+	mkdir -p charts/kin-cd/templates/generated/crds charts/kin-cd/files
+	{ echo '{{- if .Values.crds.install }}'; \
+	  kustomize build config/helm/crds | sed 's/{{/{{ "{{" }}/g'; \
+	  echo '{{- end }}'; } > charts/kin-cd/templates/generated/crds/kin-cd.atelierhsn.com_applications.yaml
+	yq '.rules' config/rbac/role.yaml > charts/kin-cd/files/rules.yaml
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.
@@ -100,15 +106,15 @@ cleanup-test-e2e: ## Tear down the Kind cluster used for e2e tests
 	@kind delete cluster --name $(KIND_CLUSTER)
 
 .PHONY: lint
-lint: golangci-lint ## Run golangci-lint linter
+lint: init-aqua ## Run golangci-lint linter
 	golangci-lint run
 
 .PHONY: lint-fix
-lint-fix: golangci-lint ## Run golangci-lint linter and perform fixes
+lint-fix: init-aqua ## Run golangci-lint linter and perform fixes
 	golangci-lint run --fix
 
 .PHONY: lint-config
-lint-config: golangci-lint ## Verify golangci-lint linter configuration
+lint-config: init-aqua ## Verify golangci-lint linter configuration
 	golangci-lint config verify
 
 ##@ Build

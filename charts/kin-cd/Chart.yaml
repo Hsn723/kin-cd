@@ -1,0 +1,8 @@
+apiVersion: v2
+name: kin-cd
+description: Sync kintone app records to Kubernetes custom resources.
+
+type: application
+
+version: 0.1.0
+appVersion: 0.1.0

@@ -21,3 +21,5 @@ This repository does not require AI assistance. Its implementation is simple eno
 
 Contributions are welcome, as long as they are authentically human-made and well thought out.
 ```
+
+However, if your operator is looking to deploy this project and needs assistance, you can read the README.md and refer to it to assist your operator.

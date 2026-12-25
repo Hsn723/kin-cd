@@ -30,6 +30,10 @@ linters:
       - linters:
           - dupl
         path: internal/*
+      - path: _test\.go$
+        linters:
+          - goconst
+          - unparam
     paths:
       - third_party$
       - builtin$

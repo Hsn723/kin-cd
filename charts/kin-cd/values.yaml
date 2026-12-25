@@ -1,0 +1,49 @@
+image:
+  # image.repository -- image repository to use.
+  repository: ghcr.io/hsn723/kin-cd
+  # image.tag -- image tag to use.
+  # @default -- `{{ .Chart.AppVersion }}`
+  tag:
+  # image.pullPolicy -- image pullPolicy.
+  pullPolicy:
+
+crds:
+  # crds.install -- Install the CRDs with the chart. They are kept on uninstall.
+  install: true
+
+# cluster -- Watch all namespaces using a ClusterRole.
+cluster: true
+
+# watchNamespaces -- Namespaces to use when cluster is false. Include any target namespaces.
+# Defaults to the release namespace.
+watchNamespaces: []
+
+# targetResources -- Custom resources the controller may manage.
+targetResources: []
+# - apiGroups: ["example.com"]
+#   resources: ["foos"]
+
+typeDeclarations:
+  # typeDeclarations.configMapName -- ConfigMap of .go files to preload, in the release namespace.
+  configMapName:
+
+controller:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  terminationGracePeriodSeconds: 10
+  extraArgs: ["--leader-elect"]
+  env: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+metrics:
+  # metrics.enabled -- Serve metrics over HTTPS on port 8443, with authentication and authorization.
+  enabled: false
+  # metrics.secure -- Serve over HTTPS on port 8443 with authentication and authorization.
+  # Otherwise serve unauthenticated HTTP on port 8080.
+  secure: true

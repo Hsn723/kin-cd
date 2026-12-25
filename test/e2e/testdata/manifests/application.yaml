@@ -1,0 +1,21 @@
+apiVersion: kin-cd.atelierhsn.com/v1
+kind: Application
+metadata:
+  name: widgets
+  namespace: kin-cd-e2e
+spec:
+  source:
+    domain: kintone-mock.kin-cd-e2e.svc
+    app_id: 1
+    polling_interval: 5s
+    record_pull_secret_ref:
+      name: kintone-token
+    process_management:
+      apply: ["Approved"]
+      delete: ["Retired"]
+  target:
+    target_namespace: kin-cd-e2e-widgets
+    target_resource:
+      group: test.atelierhsn.com
+      version: v1
+      kind: Widget

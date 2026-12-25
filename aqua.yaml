@@ -20,3 +20,4 @@ packages:
 - name: docker/cli@v29.10.2
 - name: mikefarah/yq@v4.55.1
 - name: helm/helm@v4.3.3
+- name: uber-go/mock@v0.6.0

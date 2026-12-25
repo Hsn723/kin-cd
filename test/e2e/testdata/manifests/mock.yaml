@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kintone-mock
+  namespace: kin-cd-e2e
+spec:
+  selector:
+    matchLabels:
+      app: kintone-mock
+  template:
+    metadata:
+      labels:
+        app: kintone-mock
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: mockserver
+        image: example.com/kintone-mock:v0.0.1
+        env:
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: kintone-token
+              key: token
+        ports:
+        - containerPort: 8443
+        readinessProbe:
+          tcpSocket:
+            port: 8443
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: records
+          mountPath: /data
+        - name: tls
+          mountPath: /tls
+      volumes:
+      - name: records
+        configMap:
+          name: records
+      - name: tls
+        secret:
+          secretName: kintone-mock-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kintone-mock
+  namespace: kin-cd-e2e
+spec:
+  selector:
+    app: kintone-mock
+  ports:
+  - port: 443
+    targetPort: 8443

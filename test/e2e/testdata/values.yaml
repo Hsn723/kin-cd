@@ -1,0 +1,24 @@
+image:
+  repository: example.com/kin-cd
+  tag: v0.0.1
+targetResources:
+  - apiGroups: ["test.atelierhsn.com"]
+    resources: ["widgets"]
+typeDeclarations:
+  configMapName: type-declarations
+controller:
+  replicas: 1
+  env:
+    - name: SSL_CERT_FILE
+      value: /etc/e2e-ca/tls.crt
+  extraVolumes:
+    - name: e2e-ca
+      configMap:
+        name: kintone-mock-ca
+  extraVolumeMounts:
+    - name: e2e-ca
+      mountPath: /etc/e2e-ca
+      readOnly: true
+metrics:
+  enabled: true
+  secure: false

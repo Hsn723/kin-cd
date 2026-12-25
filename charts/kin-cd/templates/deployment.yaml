@@ -1,0 +1,83 @@
+{{- if and .Values.cluster .Values.watchNamespaces }}
+{{- fail "watchNamespaces requires cluster: false" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "project.fullname" . }}-controller
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "project.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.controller.replicas }}
+  selector:
+    matchLabels: {{- include "project.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "project.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "project.fullname" . }}-controller
+      terminationGracePeriodSeconds: {{ .Values.controller.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kin-cd
+          image: "{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
+          {{- with .Values.image.pullPolicy }}
+          imagePullPolicy: {{ . }}
+          {{- end }}
+          args:
+            - --health-probe-bind-address=:8081
+            {{- if not .Values.cluster }}
+            - --watch-namespaces={{ join "," (default (list .Release.Namespace) .Values.watchNamespaces) }}
+            {{- end }}
+            {{- range .Values.controller.extraArgs }}
+            - {{ . }}
+            {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - --metrics-bind-address=:{{ include "project.metricsPort" . }}
+            - --metrics-secure={{ .Values.metrics.secure }}
+            {{- end }}
+          ports:
+            - name: health
+              containerPort: 8081
+          {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ include "project.metricsPort" . }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+          resources: {{- toYaml .Values.controller.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          {{- with .Values.controller.env }}
+          env: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- if .Values.typeDeclarations.configMapName }}
+            - name: type-declarations
+              mountPath: /opt/kin-cd/types
+              readOnly: true
+            {{- end }}
+            {{- with .Values.controller.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        {{- with .Values.typeDeclarations.configMapName }}
+        - name: type-declarations
+          configMap:
+            name: {{ . }}
+        {{- end }}
+        {{- with .Values.controller.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}

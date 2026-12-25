@@ -1,4 +1,4 @@
-FROM scratch
+FROM gcr.io/distroless/static:nonroot
 ARG TARGETPLATFORM
 LABEL org.opencontainers.image.authors="Hsn723" \
       org.opencontainers.image.title="kin-cd" \

@@ -1,121 +1,87 @@
 # kin-cd
-// TODO(user): Add simple overview of use/purpose
+
+Continuous Deployment for Kintone records in a Kubernetes environment.
+
+> [!WARNING]
+> Kintone is a trademark of Cybozu, Inc. This project is not affiliated or officially endorsed by Cybozu, Inc. or Kintone Corporation. Please do not send requests for additional features or bug fixes to account manager or customer support.
+
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+
+This project provides a controller for using Kintone as a source of truth for KinOps workflows in Kubernetes. Kintone app records are synchronized to Kubernetes custom resources based on the provided specifications.
 
 ## Getting Started
 
-### Prerequisites
-- go version v1.24.6+
-- docker version 17.03+.
-- kubectl version v1.11.3+.
-- Access to a Kubernetes v1.11.3+ cluster.
+### Installation
 
-### To Deploy on the cluster
-**Build and push your image to the location specified by `IMG`:**
+`kin-cd` can be installed via Helm:
 
 ```sh
-make docker-build docker-push IMG=<some-registry>/kin-cd:tag
+helm install --create-namespace --namespace kin-cd kin-cd oci://ghcr.io/hsn723/charts/kin-cd --version ${VERSION}
 ```
 
-**NOTE:** This image ought to be published in the personal registry you specified.
-And it is required to have access to pull the image from the working environment.
-Make sure you have the proper permission to the registry if the above commands don’t work.
+With `cluster: true`, `kin-cd` watches any namespace for `Application` resources and at this can potentially create any arbitrary custom resource in any namespace. To restrict which namespaces can deploy `Application` resources, specify them in `watchNamespaces`.
 
-**Install the CRDs into the cluster:**
+### Usage
+
+Define a Custom Resource to which Kintone application records will be converted. To map the Kintone fields to the CR fields, [kinon](https://github.com/hsn723/kinon) is used, so the CR must contain the necessary struct tags and at the moment only such CRs are supported.
+
+Example:
+
+```go
+type MyStructSpec struct {
+    ID   int64  `kinon:"$id,type=__ID__" json:"id"`
+    Name string `kinon:"名前,type=SINGLE_LINE_TEXT" json:"name"`
+}
+```
+
+Create an `Application` resource to specify how to connect to your Kintone app and custom resource information.
+
+```yaml
+apiVersion: kin-cd.atelierhsn.com/v1
+kind: Application
+metadata:
+  name: application-sample
+spec:
+  source:
+    domain: example.cybozu.com
+    app_id: 1
+    record_pull_secret_ref:
+      name: kintone-token
+  target:
+    target_resource:
+      group: example.com
+      version: v1
+      kind: MyStruct
+    target_resource_definition: github.com/example/foo@v1.0.0//api/v1
+
+```
+
+Type declarations for target custom resources can be preloaded by mounting the source files at `/opt/kin-cd/types`. Otherwise they are sourced from `proxy.golang.org` via `target_resource_definition`. Loading type declarations are necessary as the CRD leaves out struct tags, which `kin-cd` uses to convert Kintone records to CR.
+
+The Secret referenced by `record_pull_secret_ref` must hold the API token under the `token` key:
 
 ```sh
-make install
+kubectl create secret generic kintone-token --from-literal=token=${API_TOKEN}
 ```
 
-**Deploy the Manager to the cluster with the image specified by `IMG`:**
+The controller must also be granted access to your target resources through the Helm values:
 
-```sh
-make deploy IMG=<some-registry>/kin-cd:tag
+```yaml
+targetResources:
+  - apiGroups: ["example.com"]
+    resources: ["mystructs"]
 ```
 
-> **NOTE**: If you encounter RBAC errors, you may need to grant yourself cluster-admin
-privileges or be logged in as admin.
+Alternatively, create a `Role` and `RoleBinding` in each target namespace, granting `get`, `list`, `create`, `patch` and `delete` on the target resources to the controller's ServiceAccount (`kin-cd-controller` in the `kin-cd` namespace, if installed as above).
 
-**Create instances of your solution**
-You can apply the samples (examples) from the config/sample:
+## Roadmap
 
-```sh
-kubectl apply -k config/samples/
-```
-
->**NOTE**: Ensure that the samples has default values to test it out.
-
-### To Uninstall
-**Delete the instances (CRs) from the cluster:**
-
-```sh
-kubectl delete -k config/samples/
-```
-
-**Delete the APIs(CRDs) from the cluster:**
-
-```sh
-make uninstall
-```
-
-**UnDeploy the controller from the cluster:**
-
-```sh
-make undeploy
-```
-
-## Project Distribution
-
-Following the options to release and provide this solution to the users.
-
-### By providing a bundle with all YAML files
-
-1. Build the installer for the image built and published in the registry:
-
-```sh
-make build-installer IMG=<some-registry>/kin-cd:tag
-```
-
-**NOTE:** The makefile target mentioned above generates an 'install.yaml'
-file in the dist directory. This file contains all the resources built
-with Kustomize, which are necessary to install this project without its
-dependencies.
-
-2. Using the installer
-
-Users can just run 'kubectl apply -f <URL for YAML BUNDLE>' to install
-the project, i.e.:
-
-```sh
-kubectl apply -f https://raw.githubusercontent.com/<org>/kin-cd/<tag or branch>/dist/install.yaml
-```
-
-### By providing a Helm Chart
-
-1. Build the chart using the optional helm plugin
-
-```sh
-kubebuilder edit --plugins=helm/v2-alpha
-```
-
-2. See that a chart was generated under 'dist/chart', and users
-can obtain this solution from there.
-
-**NOTE:** If you change the project, you need to update the Helm Chart
-using the same command above to sync the latest changes. Furthermore,
-if you create webhooks, you need to use the above command with
-the '--force' flag and manually ensure that any custom configuration
-previously added to 'dist/chart/values.yaml' or 'dist/chart/manager/manager.yaml'
-is manually re-applied afterwards.
-
-## Contributing
-// TODO(user): Add detailed information on how you would like others to contribute to this project
-
-**NOTE:** Run `make help` for more information on all potential `make` targets
-
-More information can be found via the [Kubebuilder Documentation](https://book.kubebuilder.io/introduction.html)
+- Add support for different ways to connect to Kintone (proxy, credentials)
+- Add support inside Applications to provide type declarations
+- Add support for injecting kinon struct tags into loaded declarations
+- Add ApplicationPolicy to restrict which namespaces can deploy what resource and to which namespace
+- Add metrics
 
 ## License
 
@@ -132,4 +98,3 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-
