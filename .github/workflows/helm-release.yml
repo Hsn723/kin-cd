@@ -1,0 +1,19 @@
+name: Release Helm chart
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'charts/**/Chart.yaml'
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    uses: hsn723/actions/.github/workflows/helm-release.yml@0ff0251ffdcdeeb72d81fcf7b23fe85ad700aa81 # v1.0.51
+    secrets: inherit
+    with:
+      upload_as_oci: true
+      chart_name: kin-cd
