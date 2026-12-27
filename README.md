@@ -8,7 +8,7 @@ Continuous Deployment for Kintone records in a Kubernetes environment.
 
 ## Description
 
-This project provides a controller for using Kintone as a source of truth for KinOps workflows in Kubernetes. Kintone app records are synchronized to Kubernetes custom resources based on the provided specifications.
+This project provides a controller for using Kintone as a source of truth for KinOps workflows in Kubernetes. Kintone app records are synchronized to Kubernetes custom resources based on the provided specifications. Currently, deleted records in a Kintone app cannot be synced.
 
 ## Getting Started
 
@@ -82,6 +82,7 @@ Alternatively, create a `Role` and `RoleBinding` in each target namespace, grant
 - Add support for injecting kinon struct tags into loaded declarations
 - Add ApplicationPolicy to restrict which namespaces can deploy what resource and to which namespace
 - Add metrics
+- Add support for alternative go proxy servers and private modules
 
 ## License
 
