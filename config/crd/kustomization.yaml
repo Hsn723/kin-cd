@@ -3,4 +3,5 @@
 # It should be run by config/default
 resources:
 - bases/kin-cd.atelierhsn.com_applications.yaml
+- bases/kin-cd.atelierhsn.com_applicationpolicies.yaml
 # +kubebuilder:scaffold:crdkustomizeresource

@@ -63,7 +63,7 @@ type WidgetSpec struct {
 func shouldCreateNamespace(ctx context.Context, namespace string) {
 	By("creating namespace")
 	err := k8sClient.Create(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{Name: namespace},
+		Name: namespace,
 	})
 	Expect(err).NotTo(HaveOccurred())
 }
@@ -73,6 +73,25 @@ func newWidget() *unstructured.Unstructured {
 	w.SetAPIVersion("test.atelierhsn.com/v1")
 	w.SetKind("Widget")
 	return w
+}
+
+func newWidgetPolicy(namespace, targetNamespace string) *kincdv1.ApplicationPolicy {
+	byName := func(name string) metav1.LabelSelector {
+		return metav1.LabelSelector{MatchLabels: map[string]string{corev1.LabelMetadataName: name}}
+	}
+	return &kincdv1.ApplicationPolicy{
+		Name:      "policy",
+		Namespace: namespace,
+		Spec: kincdv1.ApplicationPolicySpec{
+			ApplicationPolicyRules: []kincdv1.ApplicationPolicyRule{{
+				SourceNamespace: byName(namespace),
+				TargetNamespace: byName(targetNamespace),
+				Resources: []metav1.GroupVersionKind{
+					{Group: "test.atelierhsn.com", Version: "v1", Kind: "Widget"},
+				},
+			}},
+		},
+	}
 }
 
 func getWidget(ctx context.Context, name, namespace string) (*unstructured.Unstructured, error) {
@@ -283,6 +302,7 @@ var _ = Describe("Application controller", func() {
 		mu.Unlock()
 		namespace = uuid.New().String()
 		shouldCreateNamespace(ctx, namespace)
+		GinkgoT().Setenv("CONTROLLER_NAMESPACE", namespace)
 		Expect(testutil.ServeModule(widgetModule, widgetVersion, map[string]string{"api/v1/types.go": widgetTypes})).To(Succeed())
 
 		mockKintone := mock_client.NewMockIKintoneClient(gomock.NewController(GinkgoT()))
@@ -456,6 +476,42 @@ var _ = Describe("Application controller", func() {
 			return syncedStatus(ctx, app)
 		}).Should(Equal(metav1.ConditionFalse))
 		_, err := getWidget(ctx, "app-1", namespace)
+		Expect(k8serrors.IsNotFound(err)).To(BeTrue())
+	})
+
+	It("should apply records across namespaces when a policy permits it", func() {
+		target := uuid.New().String()
+		shouldCreateNamespace(ctx, target)
+		setRecords(record(1, "foo", ""))
+		Expect(k8sClient.Create(ctx, newWidgetPolicy(namespace, target))).To(Succeed())
+		app := newApplication(namespace)
+		app.Spec.Target.TargetNamespace = target
+		Expect(k8sClient.Create(ctx, app)).To(Succeed())
+
+		Eventually(func() error {
+			_, err := getWidget(ctx, "app-1", target)
+			return err
+		}).Should(Succeed())
+	})
+
+	It("should reject a cross-namespace Application that no policy permits", func() {
+		target := uuid.New().String()
+		shouldCreateNamespace(ctx, target)
+		setRecords(record(1, "foo", ""))
+		Expect(k8sClient.Create(ctx, newWidgetPolicy(namespace, "elsewhere"))).To(Succeed())
+		app := newApplication(namespace)
+		app.Spec.Target.TargetNamespace = target
+		Expect(k8sClient.Create(ctx, app)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			actual := &kincdv1.Application{}
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(app), actual)).To(Succeed())
+			cond := meta.FindStatusCondition(actual.Status.Conditions, kincdv1.ConditionTypeValid)
+			g.Expect(cond).NotTo(BeNil())
+			g.Expect(cond.Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(cond.Reason).To(Equal("ValidationFailed"))
+		}).Should(Succeed())
+		_, err := getWidget(ctx, "app-1", target)
 		Expect(k8serrors.IsNotFound(err)).To(BeTrue())
 	})
 })

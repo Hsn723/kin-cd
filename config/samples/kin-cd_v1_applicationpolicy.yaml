@@ -1,0 +1,19 @@
+apiVersion: kin-cd.atelierhsn.com/v1
+kind: ApplicationPolicy
+metadata:
+  labels:
+    app.kubernetes.io/name: kin-cd
+    app.kubernetes.io/managed-by: kustomize
+  name: applicationpolicy-sample
+spec:
+  rules:
+    - sourceNamespace:
+        matchLabels:
+          team: hoge
+      targetNamespace:
+        matchLabels:
+          team: piyo
+      resources:
+        - group: apps
+          version: v1
+          kind: Deployment

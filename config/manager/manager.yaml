@@ -38,6 +38,11 @@ spec:
       - args:
           - --leader-elect
           - --health-probe-bind-address=:8081
+        env:
+          - name: CONTROLLER_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
         image: controller:latest
         name: kincd-controller
         ports:
