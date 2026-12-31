@@ -39,6 +39,14 @@ spec:
             - --metrics-bind-address=:{{ include "project.metricsPort" . }}
             - --metrics-secure={{ .Values.metrics.secure }}
             {{- end }}
+          env:
+            - name: CONTROLLER_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            {{- with .Values.controller.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           ports:
             - name: health
               containerPort: 8081
@@ -60,9 +68,6 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
-          {{- with .Values.controller.env }}
-          env: {{- toYaml . | nindent 12 }}
-          {{- end }}
           volumeMounts:
             {{- if .Values.typeDeclarations.configMapName }}
             - name: type-declarations

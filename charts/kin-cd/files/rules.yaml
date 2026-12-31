@@ -1,11 +1,24 @@
 - apiGroups:
     - ""
   resources:
+    - namespaces
+  verbs:
+    - get
+- apiGroups:
+    - ""
+  resources:
     - secrets
   verbs:
     - get
     - list
     - watch
+- apiGroups:
+    - kin-cd.atelierhsn.com
+  resources:
+    - applicationpolicies
+  verbs:
+    - get
+    - list
 - apiGroups:
     - kin-cd.atelierhsn.com
   resources:

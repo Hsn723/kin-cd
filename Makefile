@@ -55,16 +55,19 @@ help: ## Display this help.
 .PHONY: manifests
 manifests: init-aqua ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
 	controller-gen rbac:roleName=controller-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
+	mkdir -p charts/kin-cd/templates/generated/crds charts/kin-cd/files
+	set -e; for base in config/crd/bases/*.yaml; do \
+	  export name=$$(yq '.metadata.name' $$base); \
+	  { echo '{{- if .Values.crds.install }}'; \
+	    kustomize build config/helm/crds | yq 'select(.metadata.name == strenv(name))' | sed 's/{{/{{ "{{" }}/g'; \
+	    echo '{{- end }}'; } > charts/kin-cd/templates/generated/crds/$$(basename $$base); \
+	done
+	yq '.rules' config/rbac/role.yaml > charts/kin-cd/files/rules.yaml
 
 .PHONY: generate
 generate: init-aqua ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
 	controller-gen object:headerFile="hack/boilerplate.go.txt",year=$(YEAR) paths="./..."
 	go generate -mod=readonly ./...
-	mkdir -p charts/kin-cd/templates/generated/crds charts/kin-cd/files
-	{ echo '{{- if .Values.crds.install }}'; \
-	  kustomize build config/helm/crds | sed 's/{{/{{ "{{" }}/g'; \
-	  echo '{{- end }}'; } > charts/kin-cd/templates/generated/crds/kin-cd.atelierhsn.com_applications.yaml
-	yq '.rules' config/rbac/role.yaml > charts/kin-cd/files/rules.yaml
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.

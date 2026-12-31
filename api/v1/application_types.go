@@ -89,6 +89,7 @@ type ApplicationStatus struct {
 }
 
 const (
+	ConditionTypeValid  = "Valid"
 	ConditionTypeSynced = "Synced"
 )
 

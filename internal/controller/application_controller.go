@@ -35,6 +35,7 @@ import (
 	kincdv1 "github.com/hsn723/kin-cd/api/v1"
 	kinclient "github.com/hsn723/kin-cd/internal/client"
 	"github.com/hsn723/kin-cd/internal/typeloader"
+	"github.com/hsn723/kin-cd/internal/validator"
 	"github.com/hsn723/kinon"
 	"github.com/kintone-labs/go-kintone"
 )
@@ -60,6 +61,8 @@ type ApplicationReconciler struct {
 // +kubebuilder:rbac:groups=kin-cd.atelierhsn.com,resources=applications/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=kin-cd.atelierhsn.com,resources=applications/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kin-cd.atelierhsn.com,resources=applicationpolicies,verbs=get;list
+// +kubebuilder:rbac:groups="",resources=namespaces,verbs=get
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -73,6 +76,33 @@ func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	if !app.DeletionTimestamp.IsZero() {
 		logger.Info("finalizing", "name", app.Name, "namespace", app.Namespace)
 		return ctrl.Result{}, r.finalize(ctx, app)
+	}
+
+	if err := validator.Validate(ctx, r.ReadClient, *app); err != nil {
+		logger.Error(err, "failed to validate application", "name", app.Name, "namespace", app.Namespace)
+		meta.SetStatusCondition(&app.Status.Conditions, v1.Condition{
+			Type:    kincdv1.ConditionTypeValid,
+			Status:  v1.ConditionFalse,
+			Reason:  "ValidationFailed",
+			Message: err.Error(),
+		})
+		if updateErr := r.Status().Update(ctx, app); updateErr != nil {
+			logger.Error(updateErr, "failed to update status after validation failure", "name", app.Name, "namespace", app.Namespace)
+			return ctrl.Result{}, updateErr
+		}
+		return ctrl.Result{}, err
+	}
+
+	meta.SetStatusCondition(&app.Status.Conditions, v1.Condition{
+		Type:    kincdv1.ConditionTypeValid,
+		Status:  v1.ConditionTrue,
+		Reason:  "Validated",
+		Message: "Application is permitted by ApplicationPolicies",
+	})
+
+	if err := r.Status().Update(ctx, app); err != nil {
+		logger.Error(err, "failed to update status after validation success", "name", app.Name, "namespace", app.Namespace)
+		return ctrl.Result{}, err
 	}
 
 	result, err := r.reconcile(ctx, app)
@@ -161,8 +191,8 @@ func (r *ApplicationReconciler) reconcile(ctx context.Context, app *kincdv1.Appl
 	meta.SetStatusCondition(&app.Status.Conditions, v1.Condition{
 		Type:    kincdv1.ConditionTypeSynced,
 		Status:  v1.ConditionTrue,
-		Reason:  "Reconciled",
-		Message: "Application reconciled successfully",
+		Reason:  "Synced",
+		Message: "Application synced successfully",
 	})
 
 	return ctrl.Result{RequeueAfter: app.Spec.Source.PollingInterval.Duration}, r.Status().Update(ctx, app)
