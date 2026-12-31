@@ -90,7 +90,7 @@ spec:
   rules:
     - sourceNamespace:
         matchLabels:
-          team: hoge
+          kubernetes.io/metadata.name: my-namespace
       targetNamespace:
         matchLabels:
           team: piyo
